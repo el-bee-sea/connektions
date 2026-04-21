@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Konnektions</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:       #fdf8ee;
+      --surface:  #fffbf2;
+      --surface2: #fff3d0;
+      --border:   #e6d090;
+      --text:     #2a1f00;
+      --muted:    #9a8255;
+      --honey:    #f0a500;
+      --honey-lt: #ffd97a;
+      --honey-dk: #b87800;
+      --y:#f5c842; --g:#8db87a; --b:#7ab8d4; --p:#c49ad4;
+      --wrong:#c94040;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{
+      background:var(--bg);color:var(--text);
+      font-family:'DM Mono',monospace;
+      min-height:100vh;display:flex;flex-direction:column;
+      align-items:center;padding:28px 16px 52px;
+    }
+    body::before{
+      content:'';position:fixed;inset:0;opacity:.04;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100'%3E%3Cpath d='M28 66L0 50V18L28 2l28 16v32z' fill='none' stroke='%23c47f00' stroke-width='1.5'/%3E%3Cpath d='M28 100L0 84V52l28 16 28-16v32z' fill='none' stroke='%23c47f00' stroke-width='1.5'/%3E%3Cpath d='M56 66L28 82V50L56 34' fill='none' stroke='%23c47f00' stroke-width='1.5'/%3E%3C/svg%3E");
+      pointer-events:none;z-index:0;
+    }
+    .wrapper{position:relative;z-index:1;width:100%;max-width:600px;display:flex;flex-direction:column;align-items:center;}
+
+    /* Header */
+    .header{text-align:center;margin-bottom:6px;}
+    .logo{font-family:'DM Serif Display',serif;font-size:clamp(26px,7vw,42px);letter-spacing:-.5px;line-height:1;}
+    .logo .k{color:var(--honey-dk);}
+    .tagline{font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-top:5px;}
+
+    /* Tabs */
+    .tabs{display:flex;margin:18px 0 22px;border:1.5px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface);}
+    .tab{font-family:'DM Mono',monospace;font-size:11px;padding:9px 20px;background:transparent;border:none;color:var(--muted);cursor:pointer;letter-spacing:.5px;transition:all .18s;white-space:nowrap;}
+    .tab:not(:last-child){border-right:1.5px solid var(--border);}
+    .tab.active{background:var(--honey);color:var(--text);font-weight:500;}
+    .tab:hover:not(.active){background:var(--surface2);}
+
+    /* Screens */
+    .screen{width:100%;display:none;flex-direction:column;align-items:center;}
+    .screen.active{display:flex;}
+
+    /* ── PLAY ── */
+    .instructions{font-size:11px;color:var(--muted);text-align:center;margin-bottom:14px;line-height:1.8;}
+    .legend{display:flex;gap:14px;margin-bottom:12px;flex-wrap:wrap;justify-content:center;}
+    .legend-item{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--muted);}
+    .legend-dot{width:9px;height:9px;border-radius:2px;}
+    .mistakes-wrap{display:flex;align-items:center;gap:10px;margin-bottom:14px;font-size:11px;color:var(--muted);}
+    .mistake-dots{display:flex;gap:7px;}
+    .mistake-dot{width:13px;height:13px;border-radius:50%;background:var(--honey-lt);border:1.5px solid var(--border);transition:all .3s;}
+    .mistake-dot.used{background:var(--wrong);border-color:var(--wrong);transform:scale(.75);}
+
+    #solved-area{width:100%;display:flex;flex-direction:column;gap:8px;margin-bottom:8px;}
+    .solved-row{border-radius:10px;padding:13px 18px;display:flex;flex-direction:column;gap:3px;animation:dropIn .4s cubic-bezier(.34,1.56,.64,1);}
+    @keyframes dropIn{from{opacity:0;transform:translateY(-16px) scale(.96);}to{opacity:1;transform:translateY(0) scale(1);}}
+    .solved-row.y{background:var(--y);} .solved-row.g{background:var(--g);}
+    .solved-row.b{background:var(--b);} .solved-row.p{background:var(--p);}
+    .solved-category{font-family:'DM Serif Display',serif;font-size:14px;color:#1a1100;}
+    .solved-words{font-size:10px;color:rgba(0,0,0,.5);letter-spacing:.5px;}
+
+    #grid{width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px;}
+    .tile{background:var(--surface);border:1.5px solid var(--border);border-radius:10px;height:72px;padding:4px 6px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;font-weight:500;cursor:pointer;transition:all .15s ease;user-select:none;line-height:1.3;color:var(--text);box-shadow:0 1px 3px rgba(180,130,0,.07);}
+    .tile:hover:not(.gone){border-color:var(--honey);background:var(--surface2);transform:translateY(-2px);box-shadow:0 4px 12px rgba(180,130,0,.13);}
+    .tile.selected{background:var(--honey-lt);border-color:var(--honey-dk);box-shadow:0 0 0 2px var(--honey),0 4px 12px rgba(180,130,0,.22);transform:translateY(-2px);}
+    .tile.shake{animation:shake .45s ease;}
+    @keyframes shake{0%,100%{transform:translateX(0);}15%{transform:translateX(-6px) rotate(-1deg);}30%{transform:translateX(6px) rotate(1deg);}50%{transform:translateX(-4px);}70%{transform:translateX(4px);}85%{transform:translateX(-2px);}}
+    .tile.pop{animation:pop .3s cubic-bezier(.34,1.56,.64,1);}
+    @keyframes pop{0%{transform:scale(1);}50%{transform:scale(1.1);}100%{transform:scale(1) translateY(-2px);}}
+    .tile.gone{opacity:0;pointer-events:none;transform:scale(.88);transition:all .3s;}
+
+    /* End screen */
+    #end-screen{display:none;flex-direction:column;align-items:center;gap:10px;margin-top:20px;text-align:center;animation:fadeUp .5s ease;}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+    .end-title{font-family:'DM Serif Display',serif;font-size:28px;}
+    .end-sub{font-size:11px;color:var(--muted);}
+
+    /* Buttons */
+    .btn-row{display:flex;gap:10px;width:100%;justify-content:center;flex-wrap:wrap;}
+    .btn{font-family:'DM Mono',monospace;font-size:11px;font-weight:500;padding:10px 18px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;transition:all .15s;letter-spacing:.4px;}
+    .btn:hover{background:var(--surface2);border-color:var(--honey);}
+    .btn.primary{background:var(--honey);color:var(--text);border-color:var(--honey-dk);}
+    .btn.primary:hover{background:var(--honey-lt);}
+    .btn.primary:disabled{opacity:.38;cursor:not-allowed;}
+    .btn.danger{border-color:#e8a0a0;color:var(--wrong);}
+    .btn.danger:hover{background:#fff0f0;border-color:var(--wrong);}
+
+    /* Toast */
+    #toast{position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-70px);background:var(--text);color:var(--bg);font-family:'DM Mono',monospace;font-size:12px;font-weight:500;padding:10px 22px;border-radius:8px;transition:transform .3s cubic-bezier(.34,1.56,.64,1);z-index:999;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.13);}
+    #toast.show{transform:translateX(-50%) translateY(0);}
+
+    /* ── MY GAMES ── */
+    .section-title{font-family:'DM Serif Display',serif;font-size:18px;color:var(--text);margin-bottom:14px;align-self:flex-start;}
+    .games-list{width:100%;display:flex;flex-direction:column;gap:10px;margin-bottom:22px;}
+    .game-card{background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:12px;transition:border-color .15s;}
+    .game-card:hover{border-color:var(--honey);}
+    .game-card-dots{display:flex;gap:4px;flex-shrink:0;}
+    .gc-dot{width:10px;height:10px;border-radius:2px;}
+    .game-card-info{flex:1;min-width:0;}
+    .game-card-name{font-family:'DM Serif Display',serif;font-size:14px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .game-card-meta{font-size:10px;color:var(--muted);margin-top:2px;}
+    .game-card-actions{display:flex;gap:6px;flex-shrink:0;}
+    .icon-btn{font-size:14px;background:transparent;border:1.5px solid var(--border);border-radius:6px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .15s;color:var(--text);}
+    .icon-btn:hover{background:var(--surface2);border-color:var(--honey);}
+    .icon-btn.del:hover{background:#fff0f0;border-color:var(--wrong);color:var(--wrong);}
+    .empty-state{text-align:center;font-size:11px;color:var(--muted);padding:30px 0;line-height:2;}
+
+    /* ── CREATE ── */
+    .create-intro{font-size:11px;color:var(--muted);text-align:center;margin-bottom:20px;line-height:1.8;}
+    .title-field{width:100%;margin-bottom:16px;}
+    .field-label{font-size:9px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:5px;}
+    .create-input{font-family:'DM Mono',monospace;font-size:12px;width:100%;padding:9px 12px;border:1.5px solid var(--border);border-radius:7px;background:var(--bg);color:var(--text);outline:none;transition:border-color .15s;}
+    .create-input:focus{border-color:var(--honey);}
+    .create-input::placeholder{color:var(--muted);opacity:.55;}
+    .group-builder{width:100%;display:flex;flex-direction:column;gap:12px;margin-bottom:18px;}
+    .group-card{background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;}
+    .group-card-header{display:flex;align-items:center;gap:10px;}
+    .group-color-badge{width:13px;height:13px;border-radius:3px;flex-shrink:0;}
+    .group-label{font-family:'DM Serif Display',serif;font-size:13px;color:var(--muted);}
+    .diff-label{font-size:9px;color:var(--muted);margin-left:auto;letter-spacing:1px;text-transform:uppercase;}
+    .words-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;}
+    .word-input{font-family:'DM Mono',monospace;font-size:11px;padding:8px 6px;border:1.5px solid var(--border);border-radius:7px;background:var(--bg);color:var(--text);outline:none;text-align:center;transition:border-color .15s;width:100%;}
+    .word-input:focus{border-color:var(--honey);}
+    .word-input::placeholder{color:var(--muted);opacity:.45;font-size:10px;}
+    .create-error{font-size:11px;color:var(--wrong);text-align:center;min-height:18px;margin-bottom:4px;}
+
+    /* Share modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;animation:fadeIn .2s ease;}
+    @keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+    .modal{background:var(--bg);border:1.5px solid var(--border);border-radius:14px;padding:26px 24px;width:100%;max-width:480px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.15);animation:slideUp .25s cubic-bezier(.34,1.56,.64,1);}
+    @keyframes slideUp{from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);}}
+    .modal-title{font-family:'DM Serif Display',serif;font-size:20px;}
+    .modal-sub{font-size:11px;color:var(--muted);line-height:1.7;}
+    .share-url{font-family:'DM Mono',monospace;font-size:10px;background:var(--surface2);border:1.5px solid var(--border);border-radius:7px;padding:10px 12px;word-break:break-all;color:var(--text);line-height:1.6;max-height:80px;overflow-y:auto;}
+    .modal-actions{display:flex;gap:10px;justify-content:flex-end;}
+  </style>
+</head>
+<body>
+<div class="wrapper">
+
+  <div class="header">
+    <div class="logo"><span class="k">K</span>onnektions 🐝</div>
+    <div class="tagline">find the hidden connections</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" id="tab-play"    onclick="switchTab('play')">▶ Play</button>
+    <button class="tab"        id="tab-library" onclick="switchTab('library')">📚 My Games</button>
+    <button class="tab"        id="tab-create"  onclick="switchTab('create')">✦ Create</button>
+  </div>
+
+  <!-- ══ PLAY ══════════════════════════════ -->
+  <div class="screen active" id="screen-play">
+    <div class="instructions">Select <strong>4 words</strong> that share a hidden connection, then press <strong>Submit</strong>.</div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--y)"></div> Easy</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--g)"></div> Medium</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--b)"></div> Tricky</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--p)"></div> Devious</div>
+    </div>
+    <div class="mistakes-wrap">
+      <span>Mistakes remaining:</span>
+      <div class="mistake-dots">
+        <div class="mistake-dot" id="md0"></div><div class="mistake-dot" id="md1"></div>
+        <div class="mistake-dot" id="md2"></div><div class="mistake-dot" id="md3"></div>
+      </div>
+    </div>
+    <div id="solved-area"></div>
+    <div id="grid"></div>
+    <div class="btn-row">
+      <button class="btn" onclick="doShuffle()">⇌ Shuffle</button>
+      <button class="btn" onclick="doDeselect()">✕ Deselect</button>
+      <button class="btn primary" id="submit-btn" disabled onclick="doSubmit()">Submit →</button>
+    </div>
+    <div id="end-screen">
+      <div class="end-title" id="end-title">🐝 Solved!</div>
+      <div class="end-sub"   id="end-sub">You found all four groups!</div>
+      <div class="btn-row" style="margin-top:10px;">
+        <button class="btn" onclick="switchTab('library')">📚 My Games</button>
+        <button class="btn primary" onclick="newGame()">↺ Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ LIBRARY ════════════════════════════ -->
+  <div class="screen" id="screen-library">
+    <div class="section-title">My Games</div>
+    <div class="games-list" id="games-list"></div>
+    <div class="btn-row">
+      <button class="btn primary" onclick="switchTab('create')">✦ Create New Game</button>
+    </div>
+  </div>
+
+  <!-- ══ CREATE ════════════════════════════ -->
+  <div class="screen" id="screen-create">
+    <div class="create-intro">
+      Build your own puzzle, save it, and share it with anyone — no account needed! 🐝
+    </div>
+    <div class="title-field">
+      <div class="field-label">Game title</div>
+      <input class="create-input" id="game-title" placeholder="e.g. Movie Night Quiz" maxlength="60"/>
+    </div>
+    <div class="group-builder" id="group-builder"></div>
+    <div class="create-error" id="create-error"></div>
+    <div class="btn-row">
+      <button class="btn" onclick="clearCreate()">✕ Clear</button>
+      <button class="btn" onclick="saveGame()">💾 Save Game</button>
+      <button class="btn primary" onclick="saveAndPlay()">🐝 Save & Play</button>
+    </div>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════
+//  BUILT-IN PUZZLES
+// ══════════════════════════════════════════════════════
+const BUILT_IN = [
+  { id:'builtin-0', title:'Bee World', groups:[
+    {category:"Things that sting",   color:"y", words:["Nettle","Wasp","Criticism","Jellyfish"]},
+    {category:"Types of honey",       color:"g", words:["Manuka","Clover","Acacia","Buckwheat"]},
+    {category:"___ bee",              color:"b", words:["Spelling","Bumble","Queen","Killer"]},
+    {category:"Shades of yellow",     color:"p", words:["Amber","Saffron","Mustard","Goldenrod"]}
+  ]},
+  { id:'builtin-1', title:'Wings & Things', groups:[
+    {category:"Animals in colonies",  color:"y", words:["Ants","Bees","Termites","Meerkats"]},
+    {category:"Things with wings",    color:"g", words:["Dragonfly","Bat","Maple seed","Hang glider"]},
+    {category:"Things that buzz",     color:"b", words:["Phone","Fly","Crowd","Razor"]},
+    {category:"Garden flowers",       color:"p", words:["Lavender","Foxglove","Marigold","Borage"]}
+  ]},
+  { id:'builtin-2', title:'Hive Mind', groups:[
+    {category:"Hive-related words",   color:"y", words:["Comb","Cell","Queen","Colony"]},
+    {category:"___ wax",              color:"g", words:["Bee","Ear","Candle","Floor"]},
+    {category:"Striped things",       color:"b", words:["Zebra","Referee","Barcode","Humbug"]},
+    {category:"Insects in groups",    color:"p", words:["Swarm","Plague","Cloud","Army"]}
+  ]},
+  { id:'builtin-3', title:'Sweet & Sticky', groups:[
+    {category:"Things that are sweet",color:"y", words:["Honey","Compliment","Melody","Revenge"]},
+    {category:"Bee body parts",       color:"g", words:["Antenna","Stinger","Wing","Abdomen"]},
+    {category:"Jobs in a hive",       color:"b", words:["Queen","Worker","Drone","Guard"]},
+    {category:"Things that flower",   color:"p", words:["Cherry","Idea","Romance","Spring"]}
+  ]}
+];
+
+const GROUP_META = [
+  {color:'y', label:'Group 1', diff:'Easy',    hex:'#f5c842'},
+  {color:'g', label:'Group 2', diff:'Medium',  hex:'#8db87a'},
+  {color:'b', label:'Group 3', diff:'Tricky',  hex:'#7ab8d4'},
+  {color:'p', label:'Group 4', diff:'Devious', hex:'#c49ad4'},
+];
+
+// ══════════════════════════════════════════════════════
+//  STORAGE — saved custom games
+// ══════════════════════════════════════════════════════
+function loadSaved(){
+  try{ return JSON.parse(localStorage.getItem('konnektions-games')||'[]'); }
+  catch(e){ return []; }
+}
+
+function saveToDB(games){
+  localStorage.setItem('konnektions-games', JSON.stringify(games));
+}
+
+// ══════════════════════════════════════════════════════
+//  GAME STATE
+// ══════════════════════════════════════════════════════
+let puzzle, tiles, selected, mistakes, solvedCount;
+
+function rand(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]; } }
+
+function newGame(usePuzzle){
+  puzzle = usePuzzle || rand(BUILT_IN);
+  selected=new Set(); mistakes=0; solvedCount=0;
+  for(let i=0;i<4;i++) document.getElementById('md'+i).classList.remove('used');
+  document.getElementById('solved-area').innerHTML='';
+  document.getElementById('end-screen').style.display='none';
+  document.getElementById('end-title').textContent='🐝 Solved!';
+  document.getElementById('end-sub').textContent='You found all four groups!';
+  tiles=puzzle.groups.flatMap(g=>g.words.map(w=>({word:w,group:g,solved:false})));
+  shuffle(tiles); renderGrid(); updateBtn();
+}
+
+function renderGrid(){
+  const grid=document.getElementById('grid');
+  grid.innerHTML='';
+  tiles.forEach((t,i)=>{
+    const el=document.createElement('div');
+    el.className='tile'+(t.solved?' gone':'')+(selected.has(i)?' selected':'');
+    el.dataset.i=i; el.textContent=t.word;
+    if(!t.solved) el.addEventListener('click',()=>toggleTile(i));
+    grid.appendChild(el);
+  });
+}
+
+function tileEl(i){ return document.querySelector(`.tile[data-i="${i}"]`); }
+
+function toggleTile(i){
+  if(tiles[i].solved) return;
+  if(selected.has(i)){
+    selected.delete(i); tileEl(i)?.classList.remove('selected');
+  } else {
+    if(selected.size>=4) return;
+    selected.add(i);
+    const el=tileEl(i);
+    if(el){ el.classList.add('selected','pop'); el.addEventListener('animationend',()=>el.classList.remove('pop'),{once:true}); }
+  }
+  updateBtn();
+}
+
+function updateBtn(){ document.getElementById('submit-btn').disabled=selected.size!==4; }
+
+function doSubmit(){
+  if(selected.size!==4) return;
+  const indices=[...selected], groups=indices.map(i=>tiles[i].group);
+  const allSame=groups.every(g=>g===groups[0]);
+
+  if(allSame){
+    const group=groups[0];
+    indices.forEach(i=>{tiles[i].solved=true;});
+    indices.forEach(i=>tileEl(i)?.classList.add('gone'));
+    selected.clear(); updateBtn();
+    setTimeout(()=>{
+      const row=document.createElement('div');
+      row.className=`solved-row ${group.color}`;
+      row.innerHTML=`<div class="solved-category">${esc(group.category)}</div><div class="solved-words">${group.words.map(esc).join(' · ')}</div>`;
+      document.getElementById('solved-area').appendChild(row);
+      tiles=tiles.filter(t=>!t.solved); solvedCount++; renderGrid();
+      if(solvedCount===4) setTimeout(()=>{document.getElementById('end-screen').style.display='flex';},350);
+    },320);
+    showToast(solvedCount===3?'🎉 Last one!':'✓ Correct!');
+  } else {
+    mistakes++; document.getElementById('md'+(mistakes-1)).classList.add('used');
+    const counts={}; groups.forEach(g=>{counts[g.category]=(counts[g.category]||0)+1;});
+    const max=Math.max(...Object.values(counts));
+    indices.forEach(i=>{
+      const el=tileEl(i); if(!el) return;
+      el.classList.add('shake'); el.addEventListener('animationend',()=>el.classList.remove('shake'),{once:true});
+    });
+    selected.clear(); renderGrid(); updateBtn();
+    if(mistakes>=4){ showToast('😞 No more tries!'); setTimeout(revealAll,600); }
+    else showToast(max===3?'🔥 One away!':'✗ Not quite!');
+  }
+}
+
+function revealAll(){
+  tiles=[]; renderGrid();
+  puzzle.groups.forEach((g,i)=>{
+    setTimeout(()=>{
+      const row=document.createElement('div');
+      row.className=`solved-row ${g.color}`;
+      row.innerHTML=`<div class="solved-category">${esc(g.category)}</div><div class="solved-words">${g.words.map(esc).join(' · ')}</div>`;
+      document.getElementById('solved-area').appendChild(row);
+    },i*280);
+  });
+  setTimeout(()=>{
+    document.getElementById('end-screen').style.display='flex';
+    document.getElementById('end-title').innerHTML='😞 <span style="color:var(--wrong)">Game Over</span>';
+    document.getElementById('end-sub').textContent='Better luck next time!';
+  },puzzle.groups.length*280+350);
+}
+
+function doShuffle(){ shuffle(tiles); selected.clear(); updateBtn(); renderGrid(); }
+function doDeselect(){ selected.clear(); renderGrid(); updateBtn(); }
+
+// ══════════════════════════════════════════════════════
+//  TABS
+// ══════════════════════════════════════════════════════
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  document.getElementById('screen-'+name).classList.add('active');
+  if(name==='library') renderLibrary();
+  if(name==='create') buildCreateUI();
+}
+
+// ══════════════════════════════════════════════════════
+//  LIBRARY
+// ══════════════════════════════════════════════════════
+function renderLibrary(){
+  const list=document.getElementById('games-list');
+  list.innerHTML='';
+
+  const saved=loadSaved();
+  const all=[...BUILT_IN, ...saved];
+
+  if(all.length===0){
+    list.innerHTML='<div class="empty-state">No games yet.<br>Create your first game in the ✦ Create tab!</div>';
+    return;
+  }
+
+  all.forEach(game=>{
+    const isCustom=!game.id.startsWith('builtin-');
+    const card=document.createElement('div');
+    card.className='game-card';
+    card.innerHTML=`
+      <div class="game-card-dots">
+        ${GROUP_META.map(m=>`<div class="gc-dot" style="background:${m.hex}"></div>`).join('')}
+      </div>
+      <div class="game-card-info">
+        <div class="game-card-name">${esc(game.title||'Untitled Game')}</div>
+        <div class="game-card-meta">${isCustom?'Custom puzzle':'Built-in puzzle'} · 16 words</div>
+      </div>
+      <div class="game-card-actions">
+        <button class="icon-btn" title="Play" onclick="playGame('${game.id}')">▶</button>
+        <button class="icon-btn" title="Share" onclick="shareGame('${game.id}')">🔗</button>
+        ${isCustom?`<button class="icon-btn del" title="Delete" onclick="deleteGame('${game.id}')">✕</button>`:''}
+      </div>`;
+    list.appendChild(card);
+  });
+}
+
+function playGame(id){
+  const game=findGame(id);
+  if(!game) return;
+  switchTab('play');
+  newGame(game);
+}
+
+function findGame(id){
+  return [...BUILT_IN,...loadSaved()].find(g=>g.id===id)||null;
+}
+
+function deleteGame(id){
+  if(!confirm('Delete this game?')) return;
+  const saved=loadSaved().filter(g=>g.id!==id);
+  saveToDB(saved);
+  renderLibrary();
+  showToast('Game deleted');
+}
+
+// ══════════════════════════════════════════════════════
+//  SHARE — encode puzzle into URL hash
+// ══════════════════════════════════════════════════════
+function shareGame(id){
+  const game=findGame(id);
+  if(!game) return;
+
+  // Encode as base64 JSON in URL hash
+  const payload=JSON.stringify({title:game.title, groups:game.groups.map(g=>({category:g.category,color:g.color,words:g.words}))});
+  const encoded=btoa(unescape(encodeURIComponent(payload)));
+  const url=`${location.href.split('#')[0]}#game=${encoded}`;
+
+  openShareModal(game.title||'Game', url);
+}
+
+function openShareModal(title, url){
+  const existing=document.getElementById('share-modal');
+  if(existing) existing.remove();
+
+  const backdrop=document.createElement('div');
+  backdrop.className='modal-backdrop';
+  backdrop.id='share-modal';
+  backdrop.innerHTML=`
+    <div class="modal">
+      <div class="modal-title">🔗 Share "${esc(title)}"</div>
+      <div class="modal-sub">Copy the link below and send it to anyone — they can play your game instantly, no account needed!</div>
+      <div class="share-url" id="share-url-text">${esc(url)}</div>
+      <div class="modal-actions">
+        <button class="btn" onclick="document.getElementById('share-modal').remove()">Close</button>
+        <button class="btn primary" onclick="copyShareUrl()">📋 Copy Link</button>
+      </div>
+    </div>`;
+  backdrop.addEventListener('click', e=>{ if(e.target===backdrop) backdrop.remove(); });
+  document.body.appendChild(backdrop);
+  window._shareUrl=url;
+}
+
+function copyShareUrl(){
+  navigator.clipboard.writeText(window._shareUrl||'').then(()=>{
+    showToast('✓ Link copied!');
+    document.getElementById('share-modal')?.remove();
+  }).catch(()=>{
+    // fallback
+    const el=document.getElementById('share-url-text');
+    const range=document.createRange(); range.selectNodeContents(el);
+    window.getSelection().removeAllRanges(); window.getSelection().addRange(range);
+    showToast('Select & copy the link above');
+  });
+}
+
+// ══════════════════════════════════════════════════════
+//  CHECK URL FOR SHARED GAME
+// ══════════════════════════════════════════════════════
+function checkSharedGame(){
+  const hash=location.hash;
+  if(!hash.startsWith('#game=')) return false;
+  try{
+    const encoded=hash.slice(6);
+    const json=decodeURIComponent(escape(atob(encoded)));
+    const data=JSON.parse(json);
+    if(!data.groups||data.groups.length!==4) return false;
+    const game={ id:'shared-'+Date.now(), title:data.title||'Shared Game', groups:data.groups };
+    // Ask if they want to save it
+    newGame(game);
+    switchTab('play');
+    setTimeout(()=>{
+      if(confirm(`🐝 You've been invited to play "${game.title}"!\n\nSave this game to My Games?`)){
+        const saved=loadSaved();
+        // avoid duplicate
+        if(!saved.find(g=>g.title===game.title && JSON.stringify(g.groups)===JSON.stringify(game.groups))){
+          saved.push(game); saveToDB(saved);
+          showToast('💾 Game saved to My Games!');
+        } else {
+          showToast('Already in your library!');
+        }
+      }
+      // Clear hash
+      history.replaceState(null,'',location.pathname);
+    },600);
+    return true;
+  } catch(e){ return false; }
+}
+
+// ══════════════════════════════════════════════════════
+//  CREATE
+// ══════════════════════════════════════════════════════
+function buildCreateUI(){
+  const builder=document.getElementById('group-builder');
+  if(builder.children.length>0) return; // already built
+  GROUP_META.forEach((meta,gi)=>{
+    const card=document.createElement('div');
+    card.className='group-card';
+    card.innerHTML=`
+      <div class="group-card-header">
+        <div class="group-color-badge" style="background:${meta.hex}"></div>
+        <div class="group-label">${meta.label}</div>
+        <div class="diff-label">${meta.diff}</div>
+      </div>
+      <div>
+        <div class="field-label">Category name</div>
+        <input class="create-input" id="cat-${gi}" placeholder="e.g. Things found in a kitchen" maxlength="50"/>
+      </div>
+      <div>
+        <div class="field-label">4 words</div>
+        <div class="words-row">
+          ${[0,1,2,3].map(wi=>`<input class="word-input" id="w-${gi}-${wi}" placeholder="Word ${wi+1}" maxlength="22"/>`).join('')}
+        </div>
+      </div>`;
+    builder.appendChild(card);
+  });
+}
+
+function getCreateData(){
+  const title=document.getElementById('game-title').value.trim();
+  const groups=[];
+  for(let gi=0;gi<4;gi++){
+    const cat=document.getElementById(`cat-${gi}`).value.trim();
+    const words=[];
+    for(let wi=0;wi<4;wi++){
+      const w=document.getElementById(`w-${gi}-${wi}`).value.trim();
+      words.push(w);
+    }
+    groups.push({category:cat, color:GROUP_META[gi].color, words});
+  }
+  return {title,groups};
+}
+
+function validateCreate(){
+  const errEl=document.getElementById('create-error');
+  errEl.textContent='';
+  const {title,groups}=getCreateData();
+  if(!title){ errEl.textContent='Please give your game a title.'; return null; }
+  for(let gi=0;gi<4;gi++){
+    if(!groups[gi].category){ errEl.textContent=`Group ${gi+1} needs a category name.`; return null; }
+    for(let wi=0;wi<4;wi++){
+      if(!groups[gi].words[wi]){ errEl.textContent=`Group ${gi+1} is missing word ${wi+1}.`; return null; }
+    }
+  }
+  const all=groups.flatMap(g=>g.words.map(w=>w.toLowerCase()));
+  if(new Set(all).size!==all.length){ errEl.textContent='All 16 words must be unique.'; return null; }
+  return {title,groups};
+}
+
+function saveGame(){
+  const data=validateCreate();
+  if(!data) return;
+  const game={id:'custom-'+Date.now(), title:data.title, groups:data.groups};
+  const saved=loadSaved();
+  saved.push(game);
+  saveToDB(saved);
+  showToast('💾 Game saved!');
+  return game;
+}
+
+function saveAndPlay(){
+  const data=validateCreate();
+  if(!data) return;
+  const game={id:'custom-'+Date.now(), title:data.title, groups:data.groups};
+  const saved=loadSaved();
+  saved.push(game);
+  saveToDB(saved);
+  switchTab('play');
+  newGame(game);
+  showToast('🐝 Your game is ready!');
+}
+
+function clearCreate(){
+  document.getElementById('game-title').value='';
+  for(let gi=0;gi<4;gi++){
+    document.getElementById(`cat-${gi}`).value='';
+    for(let wi=0;wi<4;wi++) document.getElementById(`w-${gi}-${wi}`).value='';
+  }
+  document.getElementById('create-error').textContent='';
+  // Reset builder so it rebuilds fresh
+  document.getElementById('group-builder').innerHTML='';
+  buildCreateUI();
+}
+
+// ══════════════════════════════════════════════════════
+//  UTILS
+// ══════════════════════════════════════════════════════
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2000);
+}
+
+function esc(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ══════════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════════
+if(!checkSharedGame()) newGame();
+</script>
+</body>
+</html>
